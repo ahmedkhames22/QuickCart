@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>تسجيل دخول — Quick Cart</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/i18n.js"></script>
+</head>
+<body>
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <h2 id="authTitle">تسجيل الدخول</h2>
+<p class="small-muted" id="authSub">ادخل بيانات حسابك أو <a href="register.html" style="color:var(--accent)">سجل حساب جديد</a></p>
+
+      <form id="loginForm" novalidate>
+        <div class="field">
+          <label for="email" id="labelEmail">البريد الإلكتروني</label>
+          <input id="email" name="email" type="email" required placeholder="you@example.com" />
+          <div class="error" id="emailErr"></div>
+        </div>
+
+        <div class="field">
+          <label for="password" id="labelPassword">كلمة المرور</label>
+          <input id="password" name="password" type="password" required minlength="6" placeholder="••••••••" />
+          <div class="error" id="passErr"></div>
+        </div>
+
+        <div style="display:flex;gap:10px;align-items:center;justify-content:space-between">
+          <button type="submit" class="btn" id="loginPrimaryBtn">دخول</button>
+          <button type="button" id="demoBtn" class="btn secondary">تجربة سريعة</button>
+        </div>
+
+        <div style="margin-top:12px" id="formMsg" aria-live="polite"></div>
+      </form>
+    </div>
+  </div>
+
+<script>
+  // i18n updates
+function updateLoginTexts(){
+  if(window.__QC_LANG){
+    document.getElementById('authTitle').textContent = window.__QC_LANG.t('login_title');
+    document.getElementById('labelEmail').textContent = window.__QC_LANG.t('email');
+    document.getElementById('labelPassword').textContent = window.__QC_LANG.t('password');
+    document.getElementById('loginPrimaryBtn').textContent = window.__QC_LANG.t('loginBtn');
+    document.getElementById('demoBtn').textContent = window.__QC_LANG.t('demoBtn');
+    const inp = document.getElementById('email'); if(inp) inp.placeholder = window.__QC_LANG.t('email');
+
+    // التغيير الجديد: العبارة الصغرى تحت العنوان
+    const sub = document.getElementById('authSub');
+    if(sub) {
+      // نريد أن نحتفظ بالرابط "سجل حساب جديد" داخل النص
+      if(window.__QC_LANG.getLang() === 'ar'){
+        sub.innerHTML = `${window.__QC_LANG.t('authSub').replace('سجّل حساب جديد','<a href="register.html" style="color:var(--accent)">سجّل حساب جديد</a>')}`;
+      } else {
+        // إنجليزية: نضع جملة إنجليزية مع رابط
+        sub.innerHTML = `${window.__QC_LANG.t('authSub').replace('register a new one','<a href="register.html" style="color:var(--accent)">register a new one</a>')}`;
+      }
+    }
+  }
+}
+
+  document.addEventListener('DOMContentLoaded', updateLoginTexts);
+  document.addEventListener('langchange', updateLoginTexts);
+
+  // users stored under quickcart_users
+  function loadUsers(){ try { return JSON.parse(localStorage.getItem('quickcart_users') || '[]'); } catch(e){ return []; } }
+
+  (function checkAlready(){
+    try {
+      const u = JSON.parse(localStorage.getItem('quickcart_user'));
+      if(u && u.email) window.location.href = 'index.html';
+    } catch(e){}
+  })();
+
+  const loginForm = document.getElementById('loginForm');
+  const emailInput = document.getElementById('email');
+  const passInput = document.getElementById('password');
+  const emailErr = document.getElementById('emailErr');
+  const passErr = document.getElementById('passErr');
+  const formMsg = document.getElementById('formMsg');
+  const demoBtn = document.getElementById('demoBtn');
+
+  function validEmail(e){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e).toLowerCase()); }
+
+  loginForm.addEventListener('submit', (e)=>{
+    e.preventDefault();
+    emailErr.textContent=''; passErr.textContent=''; formMsg.textContent='';
+
+    const email = emailInput.value.trim().toLowerCase();
+    const pass = passInput.value;
+
+    let ok = true;
+    if(!email){ emailErr.textContent = 'البريد مطلوب'; ok=false; }
+    else if(!validEmail(email)){ emailErr.textContent = 'أدخل بريدًا صحيحًا'; ok=false; }
+    if(!pass){ passErr.textContent = 'كلمة المرور مطلوبة'; ok=false; }
+
+    if(!ok) return;
+
+    const users = loadUsers();
+    const found = users.find(u => u.email === email && u.password === pass);
+    if(found){
+      localStorage.setItem('quickcart_user', JSON.stringify({ email: found.email, name: found.name }));
+      window.location.href = 'index.html';
+    } else {
+      formMsg.style.color = 'var(--danger)';
+      formMsg.textContent = 'بيانات الدخول غير صحيحة — تأكد أو سجّل حساب جديد';
+    }
+  });
+
+  demoBtn.addEventListener('click', ()=>{
+    const users = loadUsers();
+    if(!users.some(u => u.email === 'user@example.com')){
+      users.push({ name: 'Demo User', email: 'user@example.com', password: '123456' });
+      localStorage.setItem('quickcart_users', JSON.stringify(users));
+    }
+    emailInput.value = 'user@example.com';
+    passInput.value = '123456';
+    loginForm.requestSubmit();
+  });
+</script>
+</body>
+</html>

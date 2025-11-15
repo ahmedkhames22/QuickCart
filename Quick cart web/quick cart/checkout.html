@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>إتمام الدفع — Quick Cart</title>
+
+  <link rel="stylesheet" href="css/styles.css">
+  <!-- i18n يجب أن يُحمّل قبل سكربت الصفحة -->
+  <script src="js/i18n.js"></script>
+
+  <script>
+    // حماية مبكرة: إذا لم يسجل دخول أو العربة فاضية نعيد التوجيه
+    try {
+      const u = JSON.parse(localStorage.getItem('quickcart_user'));
+      if(!u || !u.email) window.location.replace('login.html');
+      const cartRaw = JSON.parse(localStorage.getItem('quickcart_cart') || '[]');
+      if(!cartRaw || cartRaw.length === 0) window.location.replace('index.html');
+    } catch(e){ window.location.replace('index.html'); }
+  </script>
+</head>
+<body>
+  <div style="max-width:960px;margin:28px auto;padding:16px">
+    <div style="display:flex;gap:20px;flex-wrap:wrap">
+      <div style="flex:1;min-width:320px">
+        <div class="card">
+          <h3 id="payTitle">تفاصيل الدفع</h3>
+          <p class="small-muted" id="paySub">املأ بيانات بطاقتك لتكملة الطلب (محاكاة)</p>
+
+          <form id="payForm" style="margin-top:12px" novalidate>
+            <div class="field">
+              <label for="cardName" id="labelCardName">اسم صاحب البطاقة</label>
+              <input id="cardName" required placeholder="اسم كما على البطاقة">
+              <div class="error" id="nErr"></div>
+            </div>
+
+            <div class="field">
+              <label for="cardNumber" id="labelCardNumber">رقم البطاقة</label>
+              <input id="cardNumber" inputmode="numeric" maxlength="19" placeholder="xxxx xxxx xxxx xxxx">
+              <div class="error" id="numErr"></div>
+            </div>
+
+            <div style="display:flex;gap:8px">
+              <div style="flex:1">
+                <label for="exp" id="labelExp">تاريخ الانتهاء (MM/YY)</label>
+                <input id="exp" placeholder="08/26" maxlength="5">
+                <div class="error" id="expErr"></div>
+              </div>
+              <div style="width:130px">
+                <label for="cvc" id="labelCVC">CVC</label>
+                <input id="cvc" maxlength="4" placeholder="123">
+                <div class="error" id="cErr"></div>
+              </div>
+            </div>
+
+            <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+              <button class="btn" type="submit" id="payNowBtn">ادفع الآن</button>
+              <button type="button" id="cancelBtn" class="btn secondary">الإلغاء والعودة</button>
+            </div>
+
+            <div id="payMsg" style="margin-top:12px"></div>
+          </form>
+        </div>
+      </div>
+
+      <div style="width:360px;min-width:260px">
+        <div class="card">
+          <h3 id="summaryTitle">ملخص الطلب</h3>
+          <div id="orderSummary" style="margin-top:12px"></div>
+          <div style="margin-top:12px" class="total">
+            <div class="small-muted" id="orderTotalLabel">المجموع</div>
+            <div id="orderTotal" style="font-weight:800"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // نسخة مبسطة من منتجاتك لتوليد الملخص — تأكد أنها تتطابق مع productsData في app.js
+  const productsMap = {
+    1:{name_ar:'سماعات بلوتوث لاسلكية', name_en:'Wireless Bluetooth Headphones', price:750, img:'images/p1.jpg'},
+    2:{name_ar:'تيشيرت قطني أسود', name_en:'Black Cotton T-Shirt', price:199, img:'images/p2.jpg'},
+    3:{name_ar:'ماوس ألعاب RGB', name_en:'RGB Gaming Mouse', price:420, img:'images/p3.jpg'},
+    4:{name_ar:'حامل موبايل مكتبي', name_en:'Desktop Phone Stand', price:120, img:'images/p4.jpg'},
+    5:{name_ar:'قارورة ماء ستانلس ستيل', name_en:'Stainless Steel Water Bottle', price:260, img:'images/p5.jpg'},
+    6:{name_ar:'حقيبة ظهر بسيطة', name_en:'Simple Backpack', price:520, img:'images/p6.jpg'}
+  };
+
+  function formatPrice(n){ try { return n.toLocaleString('ar-EG') + ' ج.م'; } catch(e){ return n + ' ج.م'; } }
+  function getLang(){ return (window.__QC_LANG && window.__QC_LANG.getLang) ? window.__QC_LANG.getLang() : 'ar'; }
+  function t(key){ return (window.__QC_LANG && window.__QC_LANG.t) ? window.__QC_LANG.t(key) : key; }
+
+  const cart = JSON.parse(localStorage.getItem('quickcart_cart') || '[]');
+  const orderSummaryEl = document.getElementById('orderSummary');
+  const orderTotalEl = document.getElementById('orderTotal');
+
+  // render order summary
+  let subtotal = 0;
+  cart.forEach(ci=>{
+    const p = productsMap[ci.id];
+    if(!p) return;
+    const line = p.price * ci.qty;
+    subtotal += line;
+    const title = (getLang() === 'ar') ? p.name_ar : p.name_en;
+    const div = document.createElement('div');
+    div.style.display='flex'; div.style.justifyContent='space-between'; div.style.marginBottom='8px';
+    div.innerHTML = `<div style="max-width:70%"><strong>${escapeHtml(title)}</strong><div class="small-muted" style="font-size:13px">${ci.qty} ${escapeHtml(t('qtyTimes'))} ${formatPrice(p.price)}</div></div><div style="font-weight:700">${formatPrice(line)}</div>`;
+    orderSummaryEl.appendChild(div);
+  });
+  orderTotalEl.textContent = formatPrice(subtotal);
+
+  // payment handling (محاكاة)
+  const payForm = document.getElementById('payForm');
+  const nErr = document.getElementById('nErr');
+  const numErr = document.getElementById('numErr');
+  const expErr = document.getElementById('expErr');
+  const cErr = document.getElementById('cErr');
+  const payMsg = document.getElementById('payMsg');
+  const cancelBtn = document.getElementById('cancelBtn');
+
+  function luhnCheck(num){
+    const s = num.replace(/\D/g,'');
+    let sum = 0, alt=false;
+    for(let i=s.length-1;i>=0;i--){
+      let d = parseInt(s.charAt(i),10);
+      if(alt){ d = d*2; if(d>9) d-=9; }
+      sum += d; alt = !alt;
+    }
+    return (sum % 10) === 0;
+  }
+
+  payForm.addEventListener('submit',(e)=>{
+    e.preventDefault();
+    nErr.textContent=''; numErr.textContent=''; expErr.textContent=''; cErr.textContent=''; payMsg.textContent='';
+
+    const name = document.getElementById('cardName').value.trim();
+    const number = document.getElementById('cardNumber').value.replace(/\s+/g,'');
+    const exp = document.getElementById('exp').value.trim();
+    const cvc = document.getElementById('cvc').value.trim();
+
+    let ok=true;
+    if(!name){ nErr.textContent = t('cardNameLabel') + ' ' + 'مطلوب'; ok=false; }
+    if(!number || number.length < 12 || !/^\d+$/.test(number) || !luhnCheck(number)){ numErr.textContent = t('cardNumberLabel') + ' ' + 'غير صالح'; ok=false; }
+    if(!exp || !/^\d{2}\/\d{2}$/.test(exp)){ expErr.textContent = t('expLabel') + ' ' + 'غير صالح'; ok=false; }
+    if(!cvc || !/^\d{3,4}$/.test(cvc)){ cErr.textContent = t('cvcLabel') + ' ' + 'غير صالح'; ok=false; }
+
+    if(!ok) return;
+
+    payMsg.style.color = 'var(--accent)';
+    payMsg.textContent = 'جارٍ معالجة الدفع...'; // هذه رسالة عامة، يمكن ترجمتها إن رغبت
+
+    setTimeout(()=>{
+      payMsg.style.color = 'var(--success)';
+      payMsg.textContent = 'تم الدفع بنجاح! شكراً لتسوقك.';
+      localStorage.removeItem('quickcart_cart');
+      setTimeout(()=>{ window.location.href = 'index.html'; }, 1200);
+    }, 1100);
+  });
+
+  cancelBtn.addEventListener('click', ()=> window.location.href = 'index.html');
+
+  /* ===== تحديث النصوص حسب i18n (labels & placeholders) ===== */
+  function updatePayTexts(){
+    if(window.__QC_LANG){
+      // Titles / buttons
+      document.getElementById('payTitle').textContent = t('payNow') || t('orderSummary');
+      document.getElementById('payNowBtn').textContent = t('payNow');
+      document.getElementById('cancelBtn').textContent = t('cancel');
+      document.getElementById('summaryTitle').textContent = t('orderSummary');
+      document.getElementById('orderTotalLabel').textContent = t('subtotalLabel');
+
+      // labels & placeholders
+      const lName = document.getElementById('labelCardName'); if(lName) lName.textContent = t('cardNameLabel');
+      const pName = document.getElementById('cardName'); if(pName) pName.placeholder = t('cardNamePlaceholder');
+
+      const lNum = document.getElementById('labelCardNumber'); if(lNum) lNum.textContent = t('cardNumberLabel');
+      const pNum = document.getElementById('cardNumber'); if(pNum) pNum.placeholder = t('cardNumberPlaceholder');
+
+      const lExp = document.getElementById('labelExp'); if(lExp) lExp.textContent = t('expLabel');
+      const lCvc = document.getElementById('labelCVC'); if(lCvc) lCvc.textContent = t('cvcLabel');
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', updatePayTexts);
+  document.addEventListener('langchange', updatePayTexts);
+
+  // helper escape
+  function escapeHtml(str){
+    if(!str && str !== 0) return '';
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+  }
+</script>
+</body>
+</html>

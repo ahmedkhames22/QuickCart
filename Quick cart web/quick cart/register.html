@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>تسجيل حساب — Quick Cart</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/i18n.js"></script>
+</head>
+<body>
+  <div class="auth-wrap">
+    <div class="auth-card" role="main">
+      <h2 id="regTitle">إنشاء حساب جديد</h2>
+      <p class="small-muted" id="regSub">املأ البيانات لتسجل حساب يمكنك الدخول به لاحقًا</p>
+      <form id="registerForm" novalidate>
+        <div class="field">
+          <label for="rname" id="labelName">الاسم الكامل</label>
+          <input id="rname" name="name" type="text" required placeholder="اسمك الكامل">
+          <div class="error" id="nameErr"></div>
+        </div>
+        <div class="field">
+          <label for="remail" id="labelEmail">البريد الإلكتروني</label>
+          <input id="remail" name="email" type="email" required placeholder="you@example.com">
+          <div class="error" id="emailErr"></div>
+        </div>
+        <div class="field">
+          <label for="rpass" id="labelPass">كلمة المرور</label>
+          <input id="rpass" name="password" type="password" required minlength="6" placeholder="أدخل كلمة مرور 6 أحرف على الأقل">
+          <div class="error" id="passErr"></div>
+        </div>
+
+        <div style="display:flex;gap:10px;align-items:center;justify-content:space-between">
+          <button class="btn" type="submit" id="registerPrimaryBtn">سجّل حساب</button>
+          <a href="login.html" class="btn secondary" style="text-decoration:none;padding:9px 12px;border-radius:10px;display:inline-block">لدي حساب — تسجيل دخول</a>
+        </div>
+
+        <div id="msg" style="margin-top:12px"></div>
+      </form>
+    </div>
+  </div>
+
+<script>
+  function loadUsers(){ try { return JSON.parse(localStorage.getItem('quickcart_users') || '[]'); } catch(e){ return []; } }
+  function saveUsers(list){ localStorage.setItem('quickcart_users', JSON.stringify(list)); }
+
+  function updateRegTexts(){
+    if(window.__QC_LANG){
+      document.getElementById('regTitle').textContent = window.__QC_LANG.t('register_title');
+      document.getElementById('labelName').textContent = window.__QC_LANG.t('name');
+      document.getElementById('labelEmail').textContent = window.__QC_LANG.t('email');
+      document.getElementById('labelPass').textContent = window.__QC_LANG.t('password');
+      document.getElementById('registerPrimaryBtn').textContent = window.__QC_LANG.t('registerBtn');
+    }
+  }
+  document.addEventListener('DOMContentLoaded', updateRegTexts);
+  document.addEventListener('langchange', updateRegTexts);
+
+  const registerForm = document.getElementById('registerForm');
+  const nameInp = document.getElementById('rname');
+  const emailInp = document.getElementById('remail');
+  const passInp = document.getElementById('rpass');
+  const nameErr = document.getElementById('nameErr');
+  const emailErr = document.getElementById('emailErr');
+  const passErr = document.getElementById('passErr');
+  const msg = document.getElementById('msg');
+
+  function validEmail(e){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e).toLowerCase()); }
+
+  registerForm.addEventListener('submit', (e)=>{
+    e.preventDefault();
+    nameErr.textContent=''; emailErr.textContent=''; passErr.textContent=''; msg.textContent='';
+
+    const name = nameInp.value.trim();
+    const email = emailInp.value.trim().toLowerCase();
+    const pass = passInp.value;
+
+    let ok = true;
+    if(!name){ nameErr.textContent = 'الاسم مطلوب'; ok=false; }
+    if(!email){ emailErr.textContent = 'البريد مطلوب'; ok=false; }
+    else if(!validEmail(email)){ emailErr.textContent = 'أدخل بريدًا صحيحًا'; ok=false; }
+    if(!pass){ passErr.textContent = 'كلمة المرور مطلوبة'; ok=false; }
+    else if(pass.length < 6){ passErr.textContent = 'يجب أن تكون 6 أحرف على الأقل'; ok=false; }
+
+    if(!ok) return;
+
+    const users = loadUsers();
+    if(users.some(u => u.email === email)){
+      emailErr.textContent = 'هذا البريد مستخدم بالفعل';
+      return;
+    }
+
+    users.push({ name, email, password: pass });
+    saveUsers(users);
+
+    msg.style.color = 'var(--success)';
+    msg.textContent = 'تم إنشاء الحساب! ستتم إعادة توجيهك لصفحة الدخول...';
+
+    setTimeout(()=> { window.location.href = 'login.html'; }, 900);
+  });
+</script>
+</body>
+</html>
